@@ -143,8 +143,13 @@ function buildGeminiDecisionPrompt({
 }) {
   const historyText = history.length
     ? history
-        .slice(-5)
-        .map((h, i) => `${i + 1}. ${h.action}(${h.targetRef || '-'}) -> ${h.outcome}`)
+        .slice(-6)
+        .map((h, i) => {
+          const refPart = h.targetRef || '-';
+          const labelPart = h.label ? ` ${JSON.stringify(h.label)}` : '';
+          const valPart = h.value ? ` val=${JSON.stringify(String(h.value).slice(0, 40))}` : '';
+          return `${i + 1}. ${h.action}(${refPart}${labelPart}${valPart}) -> ${h.outcome}`;
+        })
         .join('\n')
     : 'None yet.';
 
@@ -155,10 +160,10 @@ function buildGeminiDecisionPrompt({
     `SCROLL POSITION: ${hierarchy.scrollY} / ${hierarchy.scrollHeight} px\n\n` +
     `RECENT ACTION HISTORY:\n${historyText}\n\n` +
     `LAST VERIFICATION NOTE: ${lastVerification || 'Initial page inspection.'}\n` +
-    (guardNudge ? `GUARD WARNING: ${guardNudge}\n` : '') +
     `\nPAGE TEXT DIGEST:\n${wrapUntrustedWebData('PAGE_TEXT_DIGEST', hierarchy.bodyTextSnippet)}\n\n` +
     `EXP6 SHORTLISTED SUBREGIONS (${exp6Result.reductionPercent}% trimmed):\n${exp6Result.shortlistedContext}\n\n` +
-    'Select the single next browser action matching the JSON schema. ' +
+    (guardNudge ? `IMPORTANT GUARD WARNING: ${guardNudge}\n\n` : '') +
+    'Select the single next browser action matching the JSON schema (set press_enter=true on fill or use action="submit" when submitting a search box/form without needing a separate submit button). ' +
     'Do not repeat an action that already succeeded in RECENT ACTION HISTORY; if all parts of the instruction are verified complete on this page, return action="done" and task_completed_verified=true.'
   );
 }
@@ -267,6 +272,14 @@ async function runAgentLoop({ instruction, tabId }) {
         model: settings.geminiModel,
         prompt,
         signal,
+        onRetryWait: (waitSecs, retryNum) => {
+          void appendLog(
+            state,
+            'RATE LIMIT',
+            `Gemini per-minute burst limit reached; waiting ${waitSecs}s before retry #${retryNum}...`,
+            'warn',
+          );
+        },
       });
 
       const decision = geminiRes.decision;
@@ -357,6 +370,7 @@ async function runAgentLoop({ instruction, tabId }) {
               targetRef: decision.target_ref,
               expectedLabel: targetElem?.text || '',
               value: decision.value || '',
+              pressEnter: Boolean(decision.press_enter),
               formFields: Array.isArray(decision.form_fields) ? decision.form_fields : [],
               preferDownloadsApi: hasDownloadsApi,
             },
@@ -379,6 +393,19 @@ async function runAgentLoop({ instruction, tabId }) {
         }
       }
 
+      if ((decision.action === 'submit' || (decision.action === 'fill' && decision.press_enter)) && execResult?.ok) {
+        await waitForTabSettled(tabId);
+        const postSubmitTab = await chrome.tabs.get(tabId).catch(() => null);
+        if (postSubmitTab?.url && postSubmitTab.url !== preTabUrl) {
+          execResult.after = {
+            ...(execResult.after || {}),
+            url: postSubmitTab.url,
+            title: postSubmitTab.title || execResult.after?.title || '',
+          };
+          execResult.hadEffect = true;
+        }
+      }
+
       if (!execResult) {
         await waitForTabSettled(tabId);
         const postTabInfo = await chrome.tabs.get(tabId).catch(() => null);
@@ -392,11 +419,18 @@ async function runAgentLoop({ instruction, tabId }) {
         }
       }
 
+      const targetLabel = targetElem?.text || targetElem?.ariaLabel || targetElem?.placeholder || '';
       if (!execResult?.ok) {
         const errMsg = execResult?.error || 'Action execution failed.';
         await appendLog(state, 'VERIFY', errMsg, 'warn');
-        lastVerification = errMsg;
-        history.push({ action: decision.action, targetRef: decision.target_ref, outcome: errMsg });
+        lastVerification = `FAILED (action NOT applied): ${errMsg}`;
+        history.push({
+          action: decision.action,
+          targetRef: decision.target_ref,
+          label: targetLabel,
+          value: decision.value || '',
+          outcome: lastVerification,
+        });
         const guardVerdict = guards.record(decision.action, decision.target_ref, decision.value, {
           ok: false,
           hadEffect: false,
@@ -451,6 +485,8 @@ async function runAgentLoop({ instruction, tabId }) {
       history.push({
         action: decision.action,
         targetRef: decision.target_ref,
+        label: targetLabel,
+        value: decision.value || '',
         outcome: lastVerification,
       });
 

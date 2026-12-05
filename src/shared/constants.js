@@ -28,7 +28,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   ollamaHost: 'http://127.0.0.1:11434',
   workerModel: 'smollm2:1.7b',
   geminiModel: 'gemini-3.5-flash-lite',
-  maxSteps: 12,
+  maxSteps: 24,
 });
 
 export const SENSITIVE_ACTION_PATTERNS = [

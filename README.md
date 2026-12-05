@@ -21,7 +21,7 @@ Modern webpages contain thousands of HTML elements—navigation bars, sidebars, 
    - **Stage 2:** `SmolLM2 1.7B` inspects only the subregions inside those selected regions and narrows down the shortlist to the relevant controls.
 
 3. **Cloud Action Decision with Gemini + Live Verification (`src/background/gemini_client.js`, `service_worker.js`):**
-   - **Gemini** (`gemini-3.5-flash-lite` by default; configurable in Settings) receives **only the shortlisted DOM controls** and outputs one structured JSON action (`click`, `fill`, `select`, `scroll`, `download`, `navigate`, `done`, or `need_user`)—never arbitrary JavaScript or shell commands.
+   - **Gemini** (`gemini-3.5-flash-lite` by default; configurable in Settings) receives **only the shortlisted DOM controls** and outputs one structured JSON action (`click`, `fill` with optional `press_enter`, `select`, `submit`, `scroll`, `download`, `navigate`, `done`, or `need_user`)—never arbitrary JavaScript or shell commands.
    - **Execution & Verification (`src/content/dom_action_executor.js`):** Before acting, the extension revalidates that the target element still exists, is visible, and has not changed underneath dynamically. After acting, it verifies URL changes, visible DOM text deltas, or initiated file downloads, and continues multi-step execution until the goal is verified complete.
 
 ---
@@ -135,7 +135,7 @@ $env:GEMINI_API_KEY = "your_key_here"
 $env:PYTHONPATH = (Get-Location).Path
 python -u tests\e2e_extension_test.py
 ```
-Verifies real unpacked MV3 loading in Edge, live Ollama CORS communication, invalid vs. valid Gemini key handling, multi-step navigation + PDF download (`cs301-spring-2026.pdf`), prompt-injection immunity, form input + `<select>` filling, sensitive-action confirmation cancellation, Stop interruption, delayed dynamic DOM interaction, and Ollama-offline error handling.
+Verifies real unpacked MV3 loading in Edge, active tab detection, live Ollama CORS communication, invalid vs. valid Gemini key handling, multi-step navigation + PDF download (`cs301-spring-2026.pdf`), prompt-injection immunity, form input + `<select>` filling, sensitive-action confirmation cancellation, Stop interruption, delayed dynamic DOM interaction, Enter-only search submission + styled hidden-checkbox product Compare flow, and Ollama-offline error handling.
 
 ---
 

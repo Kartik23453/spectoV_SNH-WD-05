@@ -14,6 +14,7 @@ function formatElementLine(elem) {
     parts.push(`placeholder=${JSON.stringify(elem.placeholder)}`);
   }
   if (elem.currentValue) parts.push(`val=${JSON.stringify(elem.currentValue)}`);
+  if (elem.checked !== null && elem.checked !== undefined) parts.push(`checked=${elem.checked}`);
   if (elem.href) parts.push(`href=${JSON.stringify(elem.href.slice(0, 120))}`);
   if (elem.hasDownloadAttr) parts.push('[DOWNLOAD]');
   if (elem.disabled) parts.push('[DISABLED]');
@@ -22,7 +23,7 @@ function formatElementLine(elem) {
     parts.push(`options=${JSON.stringify(elem.options.slice(0, 8))}`);
   }
   if (elem.cardContext) {
-    parts.push(`ctx=${JSON.stringify(elem.cardContext.slice(0, 140))}`);
+    parts.push(`ctx=${JSON.stringify(elem.cardContext.slice(0, 220))}`);
   }
   return parts.join(' ');
 }
@@ -71,10 +72,16 @@ export async function runExp6HierarchicalRetrieval({
     chosenRegionIds = [regions[0].id];
   } else {
     const regionSummaries = regions
-      .map(
-        r =>
-          `${r.id}: ${r.label} (${r.refs.length} controls) -> ${r.text.slice(0, 150)}`,
-      )
+      .map(r => {
+        const keyInputs = r.refs
+          .map(ref => hierarchy.elementsByRef?.[ref])
+          .filter(e => e && (e.tag === 'input' || e.tag === 'select'))
+          .slice(0, 3)
+          .map(e => e.placeholder || e.text || e.inputType)
+          .filter(Boolean);
+        const hint = keyInputs.length ? ` [inputs: ${keyInputs.join(', ')}]` : '';
+        return `${r.id}: ${r.label} (${r.refs.length} controls)${hint} -> ${r.text.slice(0, 150)}`;
+      })
       .join('\n');
 
     const stage1Prompt =

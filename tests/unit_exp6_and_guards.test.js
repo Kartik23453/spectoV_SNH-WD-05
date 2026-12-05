@@ -12,8 +12,9 @@ import {
 import { runExp6HierarchicalRetrieval } from '../src/background/exp6_retriever.js';
 import { callGeminiActionDecision } from '../src/background/gemini_client.js';
 import { checkOllamaHealth } from '../src/background/ollama_client.js';
+import { executeActionInPage } from '../src/content/dom_action_executor.js';
 import { extractDomHierarchyInPage } from '../src/content/dom_hierarchy_extractor.js';
-import { safeJsonParse, wrapUntrustedWebData } from '../src/shared/schema.js';
+import { GEMINI_ACTION_RESPONSE_SCHEMA, safeJsonParse, wrapUntrustedWebData } from '../src/shared/schema.js';
 
 function createMockElement({
   tagName,
@@ -304,6 +305,36 @@ test('Ollama and Gemini clients report CORS 403, missing model, and invalid key 
       }),
     err => err.code === 'GEMINI_KEY_INVALID',
   );
+
+  let callNum = 0;
+  const retryRes = await callGeminiActionDecision({
+    apiKey: 'valid-key',
+    prompt: 'hi',
+    fetchImpl: async () => {
+      callNum += 1;
+      if (callNum === 1) {
+        return {
+          status: 429,
+          ok: false,
+          json: async () => ({
+            error: {
+              message:
+                'Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, description: Generate content requests per minute limit exceeded on Free Tier. Please retry in 0.05s.',
+            },
+          }),
+        };
+      }
+      return {
+        status: 200,
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: '{"action":"done","target_ref":"","value":"","requires_confirmation":false,"expected_outcome":"ok","explanation":"done","task_completed_verified":true}' }] } }],
+        }),
+      };
+    },
+  });
+  assert.equal(callNum, 2);
+  assert.equal(retryRes.decision.action, 'done');
 });
 
 test('MV3 manifest declares tabs permission alongside sidePanel so active tab URL resolves on panel open', () => {
@@ -311,5 +342,80 @@ test('MV3 manifest declares tabs permission alongside sidePanel so active tab UR
   const manifest = JSON.parse(readFileSync(manifestUrl, 'utf8'));
   for (const perm of ['activeTab', 'tabs', 'scripting', 'storage', 'sidePanel']) {
     assert.ok(manifest.permissions.includes(perm), `Missing required permission: ${perm}`);
+  }
+});
+
+test('schema, guards, and executor support submit and pressEnter for search forms without a submit button', async () => {
+  assert.ok(GEMINI_ACTION_RESPONSE_SCHEMA.properties.action.enum.includes('submit'));
+  assert.equal(GEMINI_ACTION_RESPONSE_SCHEMA.properties.press_enter.type, 'BOOLEAN');
+  assert.equal(validateGeminiDecision({ action: 'submit', target_ref: 'e1' }).valid, true);
+
+  let enterCount = 0;
+  let submitCount = 0;
+  const searchInput = createMockElement({
+    tagName: 'input',
+    attrs: { 'data-wio-ref': 'e1', type: 'search', placeholder: 'What are you looking for?' },
+  });
+  searchInput.focus = () => {};
+  searchInput.click = () => {};
+  searchInput.dispatchEvent = ev => {
+    if (ev.type === 'keydown' && ev.key === 'Enter') enterCount += 1;
+    return true;
+  };
+  searchInput.form = {
+    requestSubmit() {
+      submitCount += 1;
+    },
+    dispatchEvent() {
+      submitCount += 1;
+      return true;
+    },
+  };
+
+  globalThis.KeyboardEvent = class {
+    constructor(type, opts = {}) {
+      this.type = type;
+      this.key = opts.key;
+    }
+  };
+  globalThis.Event = class {
+    constructor(type, opts = {}) {
+      this.type = type;
+      Object.assign(this, opts);
+    }
+  };
+  globalThis.document = {
+    title: 'Shop Mock',
+    body: { innerText: 'Search bar' },
+    querySelector: sel => (sel === '[data-wio-ref="e1"]' ? searchInput : null),
+  };
+  globalThis.window = {
+    location: { href: 'https://example.com/' },
+    scrollY: 0,
+  };
+
+  try {
+    const res = await executeActionInPage({
+      action: 'fill',
+      targetRef: 'e1',
+      value: 'MacBook',
+      pressEnter: true,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(searchInput.value, 'MacBook');
+    assert.equal(enterCount, 1);
+    assert.equal(submitCount, 1);
+
+    const subRes = await executeActionInPage({
+      action: 'submit',
+      targetRef: 'e1',
+    });
+    assert.equal(subRes.ok, true);
+    assert.equal(enterCount, 2);
+  } finally {
+    delete globalThis.KeyboardEvent;
+    delete globalThis.Event;
+    delete globalThis.document;
+    delete globalThis.window;
   }
 });

@@ -156,6 +156,80 @@ PAGES = {
   </script>
 </body>
 </html>""",
+    "/catalog": """<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Laptop Store &amp; Compare Fixture</title></head>
+<body>
+  <header>
+    <h1>ElectroMart Store</h1>
+    <form id="search-form" onsubmit="event.preventDefault(); applySearch(document.getElementById('store-search').value);">
+      <input id="store-search" type="search" placeholder="What are you looking for?"
+        onkeydown="if (event.key === 'Enter') { event.preventDefault(); applySearch(this.value); }">
+    </form>
+  </header>
+  <main>
+    <section id="toolbar">
+      <div id="compare-tray">
+        <span id="compare-count">Selected for Compare: 0</span>
+        <button id="open-compare-btn" type="button" onclick="showComparison()">Compare Selected</button>
+      </div>
+    </section>
+    <section id="product-list">
+      <p id="search-banner">Showing all laptops. Search by brand or OS (no submit button on search input).</p>
+    </section>
+    <section id="compare-view" hidden>
+      <h2>Laptop Comparison</h2>
+      <div id="compare-output"></div>
+    </section>
+  </main>
+  <script>
+    const PRODUCTS = [
+      { id: "mb-air", name: "Apple MacBook Air M3", category: "macbook", price: 114900, priceText: "Rs. 1,14,900" },
+      { id: "mb-pro", name: "Apple MacBook Pro 16 M4 Max", category: "macbook", price: 349900, priceText: "Rs. 3,49,900" },
+      { id: "win-budget", name: "Windows StudentBook 14", category: "windows", price: 48900, priceText: "Rs. 48,900" },
+      { id: "win-pro", name: "Windows ThinkStation Pro", category: "windows", price: 289000, priceText: "Rs. 2,89,000" }
+    ];
+    const selectedIds = new Set();
+    let activeQuery = "";
+
+    function renderProducts() {
+      const list = document.getElementById("product-list");
+      const q = activeQuery.trim().toLowerCase();
+      const filtered = q ? PRODUCTS.filter(p => p.name.toLowerCase().includes(q) || p.category.includes(q)) : PRODUCTS;
+      list.innerHTML = `<p id="search-banner">Results for: ${q || "all"}</p>` + filtered.map(p => `
+        <article class="card">
+          <h3>${p.name}</h3>
+          <p class="price">${p.priceText}</p>
+          <input id="chk-${p.id}" type="checkbox" style="display:none" ${selectedIds.has(p.id) ? "checked" : ""}
+            onchange="toggleCompare('${p.id}', this.checked)">
+          <label for="chk-${p.id}">Add to Compare (${p.name})</label>
+        </article>
+      `).join("");
+      document.getElementById("compare-count").textContent = "Selected for Compare: " + selectedIds.size;
+    }
+
+    function applySearch(val) {
+      activeQuery = String(val || "");
+      renderProducts();
+    }
+
+    function toggleCompare(id, checked) {
+      if (checked) selectedIds.add(id);
+      else selectedIds.delete(id);
+      document.getElementById("compare-count").textContent = "Selected for Compare: " + selectedIds.size;
+    }
+
+    function showComparison() {
+      const view = document.getElementById("compare-view");
+      const items = PRODUCTS.filter(p => selectedIds.has(p.id));
+      view.hidden = false;
+      document.getElementById("compare-output").textContent = items.map(p => p.name + " (" + p.priceText + ")").join(" vs ");
+    }
+
+    renderProducts();
+  </script>
+</body>
+</html>""",
 }
 
 

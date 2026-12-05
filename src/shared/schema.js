@@ -7,8 +7,9 @@ export const GEMINI_ACTION_RESPONSE_SCHEMA = {
   properties: {
     action: {
       type: 'STRING',
-      enum: ['click', 'fill', 'select', 'scroll', 'download', 'navigate', 'done', 'need_user'],
-      description: 'Single concrete browser action to take next, or done/need_user.',
+      enum: ['click', 'fill', 'select', 'submit', 'scroll', 'download', 'navigate', 'done', 'need_user'],
+      description:
+        'Single concrete browser action next (use submit to press Enter/submit a form, or fill with press_enter=true for search boxes), or done/need_user.',
     },
     target_ref: {
       type: 'STRING',
@@ -17,6 +18,10 @@ export const GEMINI_ACTION_RESPONSE_SCHEMA = {
     value: {
       type: 'STRING',
       description: 'Text to type for fill, option text/value for select, down/up for scroll, or URL for navigate.',
+    },
+    press_enter: {
+      type: 'BOOLEAN',
+      description: 'Set true on fill (e.g. search bar) to press Enter and submit immediately after typing.',
     },
     form_fields: {
       type: 'ARRAY',

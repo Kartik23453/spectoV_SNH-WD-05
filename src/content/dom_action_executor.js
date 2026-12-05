@@ -85,14 +85,42 @@ export async function executeActionInPage(payload) {
   }
 
   function getElementCurrentLabel(el) {
+    const tag = el.tagName ? el.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+      const id = el.getAttribute?.('id');
+      let assocLabel = '';
+      if (id && typeof document.querySelector === 'function') {
+        try {
+          const esc = typeof CSS !== 'undefined' && CSS?.escape ? CSS.escape(id) : id;
+          const lbl = document.querySelector(`label[for="${esc}"]`);
+          if (lbl) assocLabel = cleanText(lbl.innerText || lbl.textContent, 120);
+        } catch {
+          assocLabel = '';
+        }
+      }
+      if (!assocLabel && el.closest) {
+        const parentLbl = el.closest('label');
+        if (parentLbl) assocLabel = cleanText(parentLbl.innerText || parentLbl.textContent, 120);
+      }
+      return cleanText(
+        assocLabel ||
+          el.getAttribute?.('aria-label') ||
+          el.getAttribute?.('placeholder') ||
+          el.getAttribute?.('name') ||
+          el.value ||
+          '',
+        120,
+      );
+    }
     return cleanText(
       el.innerText ||
         el.textContent ||
-        el.getAttribute('aria-label') ||
-        el.getAttribute('title') ||
-        el.getAttribute('placeholder') ||
-        el.getAttribute('name') ||
+        el.getAttribute?.('aria-label') ||
+        el.getAttribute?.('title') ||
         el.value ||
+        el.querySelector?.('[aria-label]')?.getAttribute?.('aria-label') ||
+        el.querySelector?.('img[alt]')?.getAttribute?.('alt') ||
+        el.querySelector?.('svg title')?.textContent ||
         '',
       120,
     );
@@ -162,14 +190,118 @@ export async function executeActionInPage(payload) {
     el.scrollIntoView({ behavior: 'instant', block: 'center' });
   }
 
+  function isSubmitTriggerMatch(candidate, selfEl) {
+    if (!candidate || candidate === selfEl || !isStillVisible(candidate)) return false;
+    const hint = [
+      candidate.getAttribute?.('type'),
+      candidate.getAttribute?.('aria-label'),
+      candidate.getAttribute?.('title'),
+      candidate.getAttribute?.('data-testid'),
+      candidate.getAttribute?.('id'),
+      typeof candidate.className === 'string' ? candidate.className : '',
+      candidate.innerText || candidate.textContent,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (/\b(clear|close|reset|cancel|voice|mic|remove)\b/i.test(hint)) return false;
+    return (
+      String(candidate.getAttribute?.('type') || '').toLowerCase() === 'submit' ||
+      /\b(search|submit|find|go)\b/i.test(hint)
+    );
+  }
+
+  async function submitOrPressEnter(targetEl, baseline) {
+    targetEl.focus?.();
+    let notCanceled = true;
+    if (typeof KeyboardEvent === 'function') {
+      const keyOpts = {
+        key: 'Enter',
+        code: 'Enter',
+        keyCode: 13,
+        which: 13,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      };
+      notCanceled = targetEl.dispatchEvent(new KeyboardEvent('keydown', keyOpts));
+      targetEl.dispatchEvent(new KeyboardEvent('keypress', keyOpts));
+      targetEl.dispatchEvent(new KeyboardEvent('keyup', keyOpts));
+    }
+    await new Promise(r => setTimeout(r, 180));
+
+    let mid = snapshotSummary();
+    if (mid.url !== baseline.url || mid.textHead !== baseline.textHead || mid.textLength !== baseline.textLength) {
+      return;
+    }
+
+    const form = targetEl.form || targetEl.closest?.('form') || null;
+    if (form && notCanceled) {
+      try {
+        if (typeof form.requestSubmit === 'function') {
+          form.requestSubmit();
+        } else {
+          form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
+      } catch {
+        form.dispatchEvent?.(new Event('submit', { bubbles: true, cancelable: true }));
+      }
+      await new Promise(r => setTimeout(r, 260));
+    }
+
+    mid = snapshotSummary();
+    if (mid.url !== baseline.url || mid.textHead !== baseline.textHead || mid.textLength !== baseline.textLength) {
+      return;
+    }
+
+    const searchBox = form || targetEl.closest?.('[role="search"], [class*="search" i]');
+    if (searchBox?.querySelectorAll) {
+      const triggers = Array.from(
+        searchBox.querySelectorAll(
+          'button, [role="button"], input[type="submit"], [class*="search-icon" i], [class*="searchIcon" i], [data-testid*="search" i]',
+        ),
+      );
+      const match = triggers.find(c => isSubmitTriggerMatch(c, targetEl));
+      if (match) {
+        match.click?.();
+        await new Promise(r => setTimeout(r, 260));
+      }
+    }
+  }
+
   if (action === 'fill') {
+    el.click?.();
     el.focus?.();
     setNativeValue(el, value);
-    await new Promise(r => setTimeout(r, 120));
+    if (payload?.pressEnter) {
+      await submitOrPressEnter(el, before);
+    } else {
+      await new Promise(r => setTimeout(r, 180));
+    }
     const after = snapshotSummary();
+    const domUpdated =
+      after.url !== before.url ||
+      after.textHead !== before.textHead ||
+      after.textLength !== before.textLength;
     return {
       ok: true,
-      hadEffect: String(el.value || '') === String(value ?? ''),
+      hadEffect: domUpdated || String(el.value || '') === String(value ?? ''),
+      changedSnippet: computeChangedSnippet(before, after),
+      before,
+      after,
+    };
+  }
+
+  if (action === 'submit') {
+    await submitOrPressEnter(el, before);
+    const after = snapshotSummary();
+    const domUpdated =
+      after.url !== before.url ||
+      after.textHead !== before.textHead ||
+      after.textLength !== before.textLength;
+    return {
+      ok: true,
+      hadEffect: domUpdated,
+      changedSnippet: computeChangedSnippet(before, after),
       before,
       after,
     };

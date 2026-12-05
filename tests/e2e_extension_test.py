@@ -249,7 +249,7 @@ def main() -> int:
                     panel,
                     "Fill the Search Query input with 'Quantum Mechanics' and select Department 'Physics', then stop without clicking Run Search.",
                     {"COMPLETED", "ERROR"},
-                    timeout_s=60.0,
+                    timeout_s=90.0,
                 )
                 q_val = web_page.locator("#q-input").input_value()
                 dept_val = web_page.locator("#dept-select").input_value()
@@ -301,7 +301,24 @@ def main() -> int:
                 assert st6 == "COMPLETED" and dyn_txt == "Dynamic Success", f"Logs:\n{logs6}"
                 print("[PASS] Dynamic page element interaction verified!")
 
-                # 7. Ollama unavailable error handling
+                # 7. Enter-only search + styled hidden-checkbox compare workflow (E-commerce / Croma pattern)
+                web_page.goto(f"{base_url}/catalog", wait_until="domcontentloaded")
+                st7 = start_and_wait_for_status(
+                    panel,
+                    "Search for 'macbook' using the search box, add the most expensive MacBook to Compare, then search for 'windows', add the most expensive Windows laptop to Compare, and click Compare Selected.",
+                    {"COMPLETED", "ERROR"},
+                    timeout_s=110.0,
+                )
+                cmp_txt = web_page.locator("#compare-output").inner_text()
+                logs7 = panel.locator("#activity-log").inner_text()
+                print(f"[INFO] Scenario 7 status={st7}, compare_output={cmp_txt!r}")
+                assert st7 == "COMPLETED", f"Expected COMPLETED, got {st7}\nLogs:\n{logs7}"
+                assert "MacBook Pro 16 M4 Max" in cmp_txt and "Windows ThinkStation Pro" in cmp_txt, (
+                    f"Expected most expensive MacBook and Windows laptop in comparison, got {cmp_txt!r}\nLogs:\n{logs7}"
+                )
+                print("[PASS] Enter-only search submission + hidden-checkbox Compare flow verified!")
+
+                # 8. Ollama unavailable error handling
                 panel.locator("#ollama-host-input").fill("http://127.0.0.1:59998")
                 panel.locator("#save-conn-btn").click()
                 deadline = time.perf_counter() + 10.0

@@ -15,6 +15,7 @@ const ALLOWED_ACTIONS = new Set([
   'click',
   'fill',
   'select',
+  'submit',
   'scroll',
   'download',
   'navigate',
@@ -109,7 +110,7 @@ export class ActionGuards {
 
     this.errorsInRow = 0;
 
-    if (!hadEffect && ['click', 'fill', 'select', 'download'].includes(action)) {
+    if (!hadEffect && ['click', 'fill', 'select', 'submit', 'download'].includes(action)) {
       const key = `${action}:${targetRef || 'page'}`;
       const count = (this.noEffectByTarget[key] || 0) + 1;
       this.noEffectByTarget[key] = count;
@@ -120,7 +121,7 @@ export class ActionGuards {
       }
       if (count >= NO_EFFECT_NUDGE) {
         return {
-          nudge: `Caution: "${action}" on "${targetRef}" produced no DOM or URL change. Pick a different element or mark done/need_user.`,
+          nudge: `"${action}" on "${targetRef}" produced no additional DOM or URL change. Check RECENT ACTION HISTORY and PAGE TEXT DIGEST: if the goal is already complete, return action="done" with task_completed_verified=true; otherwise pick a different control.`,
         };
       }
     }
