@@ -159,7 +159,7 @@ function buildGeminiDecisionPrompt({
     `\nPAGE TEXT DIGEST:\n${wrapUntrustedWebData('PAGE_TEXT_DIGEST', hierarchy.bodyTextSnippet)}\n\n` +
     `EXP6 SHORTLISTED SUBREGIONS (${exp6Result.reductionPercent}% trimmed):\n${exp6Result.shortlistedContext}\n\n` +
     'Select the single next browser action matching the JSON schema. ' +
-    'If the instruction is already verified as complete on this page, return action="done" and task_completed_verified=true.'
+    'Do not repeat an action that already succeeded in RECENT ACTION HISTORY; if all parts of the instruction are verified complete on this page, return action="done" and task_completed_verified=true.'
   );
 }
 

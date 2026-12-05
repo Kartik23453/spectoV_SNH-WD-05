@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
@@ -303,4 +304,12 @@ test('Ollama and Gemini clients report CORS 403, missing model, and invalid key 
       }),
     err => err.code === 'GEMINI_KEY_INVALID',
   );
+});
+
+test('MV3 manifest declares tabs permission alongside sidePanel so active tab URL resolves on panel open', () => {
+  const manifestUrl = new URL('../manifest.json', import.meta.url);
+  const manifest = JSON.parse(readFileSync(manifestUrl, 'utf8'));
+  for (const perm of ['activeTab', 'tabs', 'scripting', 'storage', 'sidePanel']) {
+    assert.ok(manifest.permissions.includes(perm), `Missing required permission: ${perm}`);
+  }
 });

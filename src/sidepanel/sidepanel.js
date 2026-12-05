@@ -127,18 +127,50 @@ function renderLogs(logs) {
   el.activityLog.scrollTop = el.activityLog.scrollHeight;
 }
 
+function getTabUrl(tab) {
+  return tab?.url || tab?.pendingUrl || '';
+}
+
+function isHttpUrl(url) {
+  return /^https?:\/\//i.test(url || '');
+}
+
+async function resolveTargetTab() {
+  const [currentActive] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const currentActiveUrl = getTabUrl(currentActive);
+  if (currentActive?.id && currentActiveUrl && !currentActiveUrl.startsWith('chrome-extension://')) {
+    return currentActive;
+  }
+
+  // Sidepanel opened in its own tab (pop-out / test runner) -> prefer an http(s) tab in the same window
+  const currentTabs = await chrome.tabs.query({ currentWindow: true });
+  const currentHttp = currentTabs.find(t => isHttpUrl(getTabUrl(t)));
+  if (currentHttp?.id) return currentHttp;
+
+  // Fallback for undocked DevTools / standalone window -> look in normal browser windows
+  const normalActiveTabs = await chrome.tabs.query({ active: true, windowType: 'normal' });
+  const normalActiveHttp = normalActiveTabs.find(t => isHttpUrl(getTabUrl(t)));
+  if (normalActiveHttp?.id) return normalActiveHttp;
+
+  const normalActiveNonExt = normalActiveTabs.find(
+    t => t?.id && !getTabUrl(t).startsWith('chrome-extension://'),
+  );
+  if (normalActiveNonExt?.id) return normalActiveNonExt;
+
+  const [lastFocused] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  return currentActive || lastFocused || null;
+}
+
 async function refreshActiveTabLabel() {
   try {
-    const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    let tab = activeTab;
-    // If sidepanel.html is opened inside a standalone tab (e.g. pop-out or test runner),
-    // target the active/latest http(s) webpage tab in the current window instead of self.
-    if (!tab?.url || tab.url.startsWith('chrome-extension://')) {
-      const allTabs = await chrome.tabs.query({ lastFocusedWindow: true });
-      tab = allTabs.find(t => /^https?:\/\//i.test(t.url || '')) || activeTab;
-    }
-    if (tab?.url) {
-      el.activeTabLabel.textContent = tab.title ? `${tab.title} — ${tab.url}` : tab.url;
+    const tab = await resolveTargetTab();
+    if (tab?.id) {
+      const tabUrl = getTabUrl(tab);
+      el.activeTabLabel.textContent = tabUrl
+        ? tab.title
+          ? `${tab.title} — ${tabUrl}`
+          : tabUrl
+        : tab.title || 'Active browser tab';
       return tab;
     }
     el.activeTabLabel.textContent = 'No accessible tab detected';
@@ -149,10 +181,15 @@ async function refreshActiveTabLabel() {
 }
 
 async function ensureOriginPermissionIfHttp(tab) {
-  if (!tab?.url) return true;
+  let tabUrl = getTabUrl(tab);
+  if (!tabUrl && tab?.id) {
+    const freshTab = await chrome.tabs.get(tab.id).catch(() => null);
+    tabUrl = getTabUrl(freshTab);
+  }
+  if (!tabUrl) return true;
   let origin;
   try {
-    const parsed = new URL(tab.url);
+    const parsed = new URL(tabUrl);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       throw new Error(`Unsupported page URL scheme (${parsed.protocol}). Open a regular http/https webpage first.`);
     }
@@ -174,10 +211,19 @@ async function ensureOriginPermissionIfHttp(tab) {
     }
 
     if (reqOrigins.length > 0 || reqPerms.length > 0) {
-      await chrome.permissions.request({
+      const granted = await chrome.permissions.request({
         ...(reqOrigins.length > 0 ? { origins: reqOrigins } : {}),
         ...(reqPerms.length > 0 ? { permissions: reqPerms } : {}),
       });
+      if (!granted && reqOrigins.length > 0) {
+        const hasOriginNow = await chrome.permissions.contains({ origins: [origin] }).catch(() => false);
+        if (!hasOriginNow) {
+          showError(
+            `Site access permission for ${origin} was declined. Click Start again and allow site access when prompted.`,
+          );
+          return false;
+        }
+      }
     }
   } catch {
     // Proceed cleanly; activeTab and native <a download> click handle fallback

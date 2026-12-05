@@ -170,6 +170,15 @@ def main() -> int:
                     wait_until="domcontentloaded",
                 )
 
+                # Verify active webpage tab is detected immediately (regression check for missing "tabs" permission)
+                active_tab_txt = panel.locator("#active-tab-label").inner_text().strip()
+                deadline_tab = time.perf_counter() + 5.0
+                while "127.0.0.1" not in active_tab_txt and time.perf_counter() < deadline_tab:
+                    time.sleep(0.15)
+                    active_tab_txt = panel.locator("#active-tab-label").inner_text().strip()
+                assert "127.0.0.1" in active_tab_txt, f"Expected active tab URL in #active-tab-label, got {active_tab_txt!r}"
+                print(f"[PASS] Active browser tab detected cleanly: {active_tab_txt}")
+
                 # Check Ollama pill becomes READY (smollm2:1.7b)
                 deadline = time.perf_counter() + 15.0
                 ollama_txt = ""

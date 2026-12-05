@@ -5,6 +5,7 @@
   "description": "Intent-based web navigation agent powered by EXP6 hierarchical DOM retrieval (local SmolLM2 1.7B via Ollama + Gemini).",
   "permissions": [
     "activeTab",
+    "tabs",
     "scripting",
     "storage",
     "sidePanel"

@@ -30,7 +30,7 @@ Modern webpages contain thousands of HTML elements—navigation bars, sidebars, 
 
 ```text
 spectoV_SNH-WD-05/
-├── manifest.json                         # Manifest V3 config (activeTab, scripting, storage, sidePanel + optional downloads/hosts)
+├── manifest.json                         # Manifest V3 config (activeTab, tabs, scripting, storage, sidePanel + optional downloads/hosts)
 ├── LICENSE                               # Apache License 2.0
 ├── THIRD_PARTY_NOTICES.md                # Attribution for Nanobrowser patterns, EXP6 research, SmolLM2, Gemini
 ├── package.json                          # Zero-build ES module package (`npm test` -> node --test)
@@ -114,7 +114,7 @@ Because WebIntentOS uses pure ES modules with zero build tooling required, you c
 - **Immediate Stop control:** Clicking **Stop** triggers an `AbortController` that cancels in-flight Ollama/Gemini network requests and halts subsequent steps.
 - **Prompt injection boundary:** Webpage text is sanitized and wrapped in `<UNTRUSTED_WEBPAGE_DATA>` tags; system instructions forbid following commands embedded inside webpage text.
 - **No arbitrary code execution:** Gemini cannot output or evaluate arbitrary JavaScript or shell commands—only schema-validated actions over `[data-wio-ref]` controls.
-- **Least-privilege Manifest V3:** Required permissions are limited to `activeTab`, `scripting`, `storage`, `sidePanel`, and hosts for Gemini + localhost Ollama. File downloads (`downloads`) and per-origin multi-step persistence are requested optionally when needed.
+- **Least-privilege Manifest V3:** Required permissions are limited to `activeTab`, `tabs`, `scripting`, `storage`, `sidePanel`, and hosts for Gemini + localhost Ollama. File downloads (`downloads`) and per-origin multi-step persistence are requested optionally when needed.
 
 ---
 
