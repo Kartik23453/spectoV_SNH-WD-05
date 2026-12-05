@@ -1,0 +1,10 @@
+{
+  "name": "webintentos-snh-wd-05",
+  "version": "1.0.0",
+  "description": "WebIntentOS: Intent-Based Web Navigation Chrome/Edge MV3 Extension using EXP6 Hierarchical Retrieval (SmolLM2 1.7B via Ollama + Gemini)",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

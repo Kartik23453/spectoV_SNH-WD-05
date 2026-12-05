@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebIntentOS</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 1. Header -->
+    <header class="header-bar">
+      <div class="brand-group">
+        <img src="../../assets/icon32.png" alt="WebIntentOS Icon" class="brand-icon">
+        <div>
+          <div class="eyebrow">INTENT NAVIGATION AGENT // EXP6</div>
+          <h1 class="brand-title">WEBINTENTOS</h1>
+        </div>
+      </div>
+      <div id="status-badge" class="status-pill status-idle" role="status" aria-live="polite">
+        IDLE
+      </div>
+    </header>
+
+    <!-- Active tab bar -->
+    <div class="tab-context-strip">
+      <span class="mono-label">ACTIVE TAB:</span>
+      <span id="active-tab-label" class="tab-url">Inspecting current tab...</span>
+    </div>
+
+    <!-- 2. Error Banner -->
+    <section id="error-banner" class="card card-error hidden" role="alert">
+      <div class="card-head-row">
+        <span class="eyebrow eyebrow-danger">ERROR // ATTENTION REQUIRED</span>
+        <button id="dismiss-error-btn" type="button" class="btn-chip">DISMISS</button>
+      </div>
+      <p id="error-message" class="error-text"></p>
+    </section>
+
+    <!-- 3. Confirmation Gate Card (Sensitive Actions) -->
+    <section id="confirmation-card" class="card card-warning hidden" aria-live="assertive">
+      <div class="eyebrow eyebrow-warning">SAFETY CHECK // CONFIRMATION NEEDED</div>
+      <h2 class="section-heading">Approve Sensitive Action?</h2>
+      <p id="confirmation-reason" class="body-muted"></p>
+      <div id="confirmation-details" class="mono-box"></div>
+      <div class="btn-row">
+        <button id="confirm-action-btn" type="button" class="btn btn-primary">Confirm &amp; Execute →</button>
+        <button id="cancel-action-btn" type="button" class="btn btn-danger">Cancel &amp; Stop</button>
+      </div>
+    </section>
+
+    <!-- 4. Instruction Input & Start / Stop Controls -->
+    <section class="card card-primary">
+      <div class="card-head-row">
+        <span class="eyebrow">01 // NATURAL LANGUAGE INSTRUCTION</span>
+        <span id="step-counter" class="mono-tag">STEP 0 / 12</span>
+      </div>
+      <textarea
+        id="instruction-input"
+        class="textarea-input"
+        rows="3"
+        placeholder="e.g., Go to the question papers section, find the latest Computer Architecture question paper and download it."
+      ></textarea>
+
+      <div class="btn-row">
+        <button id="start-btn" type="button" class="btn btn-primary btn-grow">
+          Start Navigation →
+        </button>
+        <button id="stop-btn" type="button" class="btn btn-danger" disabled>
+          Stop
+        </button>
+      </div>
+    </section>
+
+    <!-- 5. Gemini API Key & Local Ollama Configuration -->
+    <section class="card">
+      <div class="card-head-row">
+        <span class="eyebrow">02 // GEMINI &amp; OLLAMA SETUP</span>
+        <button id="toggle-settings-btn" type="button" class="btn-chip">SETTINGS</button>
+      </div>
+
+      <div class="key-status-row">
+        <div>
+          <span class="mono-label">GEMINI KEY:</span>
+          <span id="key-status-pill" class="mono-tag">NOT SET</span>
+        </div>
+        <div>
+          <span class="mono-label">LOCAL MODEL:</span>
+          <span id="ollama-status-pill" class="mono-tag">UNCHECKED</span>
+        </div>
+      </div>
+
+      <div id="settings-drawer" class="settings-drawer">
+        <label class="field-label" for="api-key-input">Gemini API Key (stored locally in Chrome extension storage)</label>
+        <div class="input-action-row">
+          <input
+            id="api-key-input"
+            type="password"
+            class="text-input"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Paste your Gemini API key..."
+          >
+          <button id="save-key-btn" type="button" class="btn btn-secondary">Save</button>
+          <button id="clear-key-btn" type="button" class="btn-chip">Clear</button>
+        </div>
+        <p class="hint-text">
+          Stored in <code>chrome.storage.local</code> on this browser profile and sent only to Google's Gemini endpoint. Local extension storage does not protect against a compromised host profile.
+        </p>
+
+        <div class="settings-grid">
+          <div>
+            <label class="field-label" for="ollama-host-input">Ollama URL</label>
+            <input id="ollama-host-input" type="text" class="text-input" value="http://127.0.0.1:11434">
+          </div>
+          <div>
+            <label class="field-label" for="worker-model-input">Local Model (EXP6)</label>
+            <input id="worker-model-input" type="text" class="text-input" value="smollm2:1.7b">
+          </div>
+          <div>
+            <label class="field-label" for="gemini-model-input">Gemini Model</label>
+            <input id="gemini-model-input" type="text" class="text-input" value="gemini-3.5-flash-lite">
+          </div>
+        </div>
+
+        <div class="btn-row btn-row-compact">
+          <button id="save-conn-btn" type="button" class="btn-chip">Save Config</button>
+          <button id="check-ollama-btn" type="button" class="btn-chip">Check Ollama</button>
+          <button id="check-gemini-btn" type="button" class="btn-chip">Test Gemini Key</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Activity Log -->
+    <section class="card card-log">
+      <div class="card-head-row">
+        <span class="eyebrow">03 // AGENT ACTIVITY LOG</span>
+        <button id="clear-log-btn" type="button" class="btn-chip">CLEAR LOG</button>
+      </div>
+      <div id="activity-log" class="activity-log" aria-live="polite">
+        <div class="log-empty">Enter an instruction and click Start Navigation to inspect this tab using EXP6 hierarchical retrieval.</div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

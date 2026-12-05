@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+*.key
+*.pem
+__pycache__/
+*.pyc
+.pytest_cache/
+artifacts/
+test-artifacts/
+dist/
+.DS_Store
+Thumbs.db
